@@ -1,6 +1,6 @@
 import Link from "next/link";
 
-const links = [{ href: "/", label: "Главная" }];
+const links = [{ href: "/products", label: "Мои продукты" }];
 
 export function Nav() {
   return (
