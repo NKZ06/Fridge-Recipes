@@ -12,7 +12,7 @@ Next.js 16 (App Router, Server Actions), TypeScript, Tailwind CSS 4, Prisma 7 + 
 
 ## Запуск
 
-Нужен Node.js 20 или новее.
+Нужен Node.js 22.12 или новее.
 
 ```bash
 npm install        # зависимости + генерация Prisma Client
@@ -30,6 +30,7 @@ npm run dev        # http://localhost:3000
 | `npm run build` / `npm start` | сборка и запуск в продакшен-режиме |
 | `npm run db:seed` | перезагрузить рецепты из `prisma/recipes.ts` (продукты не трогаются) |
 | `npm run db:migrate` | создать миграцию после изменения `prisma/schema.prisma` |
+| `npm test` | unit-тесты (Vitest) |
 | `npm run lint` | ESLint |
 
 ## Модель данных
