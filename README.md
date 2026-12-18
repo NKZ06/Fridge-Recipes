@@ -16,7 +16,7 @@ Next.js 16 (App Router, Server Actions), TypeScript, Tailwind CSS 4, Prisma 7 + 
 
 ```bash
 npm install        # зависимости + генерация Prisma Client
-npm run setup      # создать базу и применить миграции
+npm run setup      # создать базу, применить миграции и загрузить 30 рецептов
 npm run dev        # http://localhost:3000
 ```
 
@@ -28,6 +28,7 @@ npm run dev        # http://localhost:3000
 | --- | --- |
 | `npm run dev` | сервер разработки |
 | `npm run build` / `npm start` | сборка и запуск в продакшен-режиме |
+| `npm run db:seed` | перезагрузить рецепты из `prisma/recipes.ts` (продукты не трогаются) |
 | `npm run db:migrate` | создать миграцию после изменения `prisma/schema.prisma` |
 | `npm run lint` | ESLint |
 
