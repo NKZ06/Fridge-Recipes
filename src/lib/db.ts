@@ -1,11 +1,11 @@
 import "server-only";
-import { PrismaBetterSqlite3 } from "@prisma/adapter-better-sqlite3";
+import { PrismaLibSql } from "@prisma/adapter-libsql";
 import { PrismaClient } from "@/generated/prisma/client";
 
 const url = process.env.DATABASE_URL ?? "file:./prisma/dev.db";
 
 function createClient() {
-  const adapter = new PrismaBetterSqlite3({ url });
+  const adapter = new PrismaLibSql({ url });
   return new PrismaClient({ adapter });
 }
 

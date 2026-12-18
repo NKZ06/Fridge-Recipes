@@ -21,7 +21,7 @@ export default function ProductsPage() {
 }
 
 async function ProductsSection() {
-  // better-sqlite3 синхронный: без этого запрос выполнится один раз при сборке.
+  // Данные из базы нужны на каждый запрос, а не один раз при сборке.
   await connection();
   const [products, ingredientNames] = await Promise.all([
     db.product.findMany(),

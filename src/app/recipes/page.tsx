@@ -20,7 +20,7 @@ export default function RecipesPage() {
 }
 
 async function RecipesSection() {
-  // better-sqlite3 синхронный: без этого запрос выполнится один раз при сборке.
+  // Данные из базы нужны на каждый запрос, а не один раз при сборке.
   await connection();
   const [recipes, products] = await Promise.all([
     db.recipe.findMany({ include: { ingredients: { orderBy: { id: "asc" } } } }),

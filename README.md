@@ -7,8 +7,8 @@
 
 ## Стек
 
-Next.js 16 (App Router, Server Actions), TypeScript, Tailwind CSS 4, Prisma 7 + SQLite
-(через `@prisma/adapter-better-sqlite3`).
+Next.js 16 (App Router, Server Actions), TypeScript, Tailwind CSS 4, Prisma 7 + libSQL
+(через `@prisma/adapter-libsql`): локально это файл SQLite, в продакшене — база Turso.
 
 ## Запуск
 
