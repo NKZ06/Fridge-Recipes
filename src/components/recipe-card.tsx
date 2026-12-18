@@ -10,10 +10,20 @@ export type CardRecipe = {
   ingredients: { id: number; name: string; normalizedName: string; amount: string | null; isBasic: boolean }[];
 };
 
-export function RecipeCard({ match }: { match: RecipeMatch<CardRecipe> }) {
+export function RecipeCard({
+  match,
+  expiringNames,
+}: {
+  match: RecipeMatch<CardRecipe>;
+  /** Нормализованные названия скоро портящихся продуктов: они выделяются в карточке. */
+  expiringNames?: Set<string>;
+}) {
   const { recipe, haveCount, requiredCount, share, missing } = match;
   const missingSet = new Set(missing.map((i) => i.normalizedName));
   const complete = missing.length === 0;
+  const expiringUsed = expiringNames
+    ? recipe.ingredients.filter((i) => !i.isBasic && expiringNames.has(i.normalizedName))
+    : [];
 
   return (
     <article className="rounded-lg border border-stone-200 bg-white p-4">
@@ -44,6 +54,17 @@ export function RecipeCard({ match }: { match: RecipeMatch<CardRecipe> }) {
         </span>
       </div>
 
+      {expiringUsed.length > 0 && (
+        <p className="mt-2 flex flex-wrap gap-1.5 text-sm">
+          <span className="text-stone-500">Использует скоро портящееся:</span>
+          {expiringUsed.map((i) => (
+            <span key={i.id} className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-medium text-amber-900">
+              {i.name.toLowerCase()}
+            </span>
+          ))}
+        </p>
+      )}
+
       {!complete && (
         <p className="mt-2 text-sm">
           <span className="text-stone-500">Не хватает: </span>
@@ -57,7 +78,10 @@ export function RecipeCard({ match }: { match: RecipeMatch<CardRecipe> }) {
           {recipe.ingredients.map((i) => {
             const isMissing = missingSet.has(i.normalizedName);
             return (
-              <li key={i.id} className={isMissing ? "text-stone-400" : ""}>
+              <li
+                key={i.id}
+                className={isMissing ? "text-stone-400" : expiringNames?.has(i.normalizedName) ? "text-amber-800" : ""}
+              >
                 {isMissing ? "✗" : "✓"} {i.name}
                 {i.amount && <span className="text-stone-500"> — {i.amount}</span>}
               </li>

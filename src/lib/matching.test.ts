@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchRecipes, type MatchIngredient } from "./matching";
+import { matchRecipes, recommendForExpiring, type MatchIngredient } from "./matching";
 import { normalizeName } from "./normalize";
 
 const ing = (name: string, isBasic = false): MatchIngredient => ({
@@ -40,6 +40,18 @@ describe("matchRecipes", () => {
     expect(result.map((m) => [m.recipe.title, m.share, m.missing.length])).toEqual([
       ["Омлет", 0.5, 1],
       ["Паста", 0.5, 2],
+    ]);
+  });
+});
+
+describe("recommendForExpiring", () => {
+  it("оставляет рецепты со скоро портящимися продуктами, сначала где их больше", () => {
+    const matches = matchRecipes([pasta, omelet, salad], products("яйца", "молоко", "помидоры", "сыр"));
+    const expiring = new Set(["помидоры", "сыр"]);
+    const result = recommendForExpiring(matches, expiring);
+    expect(result.map((r) => [r.match.recipe.title, r.expiringCount])).toEqual([
+      ["Паста", 2],
+      ["Салат", 1],
     ]);
   });
 });

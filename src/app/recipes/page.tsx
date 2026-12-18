@@ -3,7 +3,8 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { RecipeCard } from "@/components/recipe-card";
 import { db } from "@/lib/db";
-import { matchRecipes } from "@/lib/matching";
+import { expiryStatus, SOON_DAYS, today } from "@/lib/expiry";
+import { matchRecipes, recommendForExpiring } from "@/lib/matching";
 
 export const metadata = { title: "Что приготовить · Рецепты из холодильника" };
 
@@ -23,7 +24,7 @@ async function RecipesSection() {
   await connection();
   const [recipes, products] = await Promise.all([
     db.recipe.findMany({ include: { ingredients: { orderBy: { id: "asc" } } } }),
-    db.product.findMany({ select: { normalizedName: true } }),
+    db.product.findMany({ select: { name: true, normalizedName: true, expiresAt: true } }),
   ]);
 
   if (recipes.length === 0) {
@@ -36,6 +37,11 @@ async function RecipesSection() {
 
   const matches = matchRecipes(recipes, products);
   const readyCount = matches.filter((m) => m.missing.length === 0).length;
+
+  const todayDate = today();
+  const expiring = products.filter((p) => expiryStatus(p.expiresAt, todayDate) === "soon");
+  const expiringNames = new Set(expiring.map((p) => p.normalizedName));
+  const useFirst = recommendForExpiring(matches, expiringNames).slice(0, USE_FIRST_LIMIT);
 
   return (
     <>
@@ -53,11 +59,32 @@ async function RecipesSection() {
           растительное масло и вода считаются имеющимися.
         </p>
       )}
+      {expiring.length > 0 && (
+        <section id="use-first" className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
+          <h2 className="text-lg font-semibold text-amber-900">Используйте в первую очередь</h2>
+          <p className="text-sm text-amber-900">
+            В ближайшие {SOON_DAYS} дня испортятся: {[...new Set(expiring.map((p) => p.name.toLowerCase()))].join(", ")}.
+          </p>
+          {useFirst.length > 0 ? (
+            <div className="grid gap-4">
+              {useFirst.map(({ match }) => (
+                <RecipeCard key={match.recipe.id} match={match} expiringNames={expiringNames} />
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-stone-600">Среди рецептов нет блюд с этими продуктами.</p>
+          )}
+        </section>
+      )}
+      {expiring.length > 0 && <h2 className="text-lg font-semibold">Все рецепты</h2>}
       <div className="grid gap-4">
         {matches.map((match) => (
-          <RecipeCard key={match.recipe.id} match={match} />
+          <RecipeCard key={match.recipe.id} match={match} expiringNames={expiringNames} />
         ))}
       </div>
     </>
   );
 }
+
+/** Сколько рецептов показывать в блоке «Используйте в первую очередь». */
+const USE_FIRST_LIMIT = 5;

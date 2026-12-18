@@ -45,3 +45,24 @@ export function matchRecipes<R extends MatchRecipe>(recipes: R[], products: Matc
         a.recipe.title.localeCompare(b.recipe.title, "ru"),
     );
 }
+
+/**
+ * Рецепты, в которых используется хотя бы один скоро портящийся продукт.
+ * Сортировка: сначала больше таких продуктов, затем по доле имеющихся (порядок matches).
+ */
+export function recommendForExpiring<R extends MatchRecipe>(
+  matches: RecipeMatch<R>[],
+  expiringNames: Set<string>,
+): { match: RecipeMatch<R>; expiringCount: number }[] {
+  return matches
+    .map((match, index) => ({
+      match,
+      index,
+      expiringCount: new Set(
+        match.recipe.ingredients.filter((i) => !i.isBasic && expiringNames.has(i.normalizedName)).map((i) => i.normalizedName),
+      ).size,
+    }))
+    .filter((r) => r.expiringCount > 0)
+    .sort((a, b) => b.expiringCount - a.expiringCount || a.index - b.index)
+    .map(({ match, expiringCount }) => ({ match, expiringCount }));
+}
