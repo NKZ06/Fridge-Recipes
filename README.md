@@ -20,7 +20,8 @@ npm run setup      # создать базу, применить миграци�
 npm run dev        # http://localhost:3000
 ```
 
-Путь к базе можно поменять переменной `DATABASE_URL` (см. `.env.example`).
+Локально переменные окружения не нужны. Чтобы подключиться к Turso, скопируйте
+`.env.example` в `.env` и заполните `TURSO_DATABASE_URL` и `TURSO_AUTH_TOKEN`.
 
 ## Команды
 

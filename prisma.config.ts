@@ -1,5 +1,6 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
+import { LOCAL_DATABASE_URL } from "./src/lib/db-config";
 
 export default defineConfig({
   schema: "prisma/schema.prisma",
@@ -7,7 +8,9 @@ export default defineConfig({
     path: "prisma/migrations",
     seed: "tsx prisma/seed.ts",
   },
+  // Prisma CLI (migrate dev, migrate deploy) работает только с локальным файлом.
+  // В Turso миграции применяются командой npm run db:deploy (см. README).
   datasource: {
-    url: process.env.DATABASE_URL ?? "file:./prisma/dev.db",
+    url: LOCAL_DATABASE_URL,
   },
 });

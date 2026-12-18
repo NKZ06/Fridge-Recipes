@@ -1,11 +1,10 @@
 import "server-only";
 import { PrismaLibSql } from "@prisma/adapter-libsql";
 import { PrismaClient } from "@/generated/prisma/client";
-
-const url = process.env.DATABASE_URL ?? "file:./prisma/dev.db";
+import { getDatabaseConfig } from "./db-config";
 
 function createClient() {
-  const adapter = new PrismaLibSql({ url });
+  const adapter = new PrismaLibSql(getDatabaseConfig());
   return new PrismaClient({ adapter });
 }
 

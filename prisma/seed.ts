@@ -5,10 +5,12 @@
 import "dotenv/config";
 import { PrismaLibSql } from "@prisma/adapter-libsql";
 import { PrismaClient } from "../src/generated/prisma/client";
+import { getDatabaseConfig } from "../src/lib/db-config";
 import { normalizeName } from "../src/lib/normalize";
 import { recipes } from "./recipes";
 
-const adapter = new PrismaLibSql({ url: process.env.DATABASE_URL ?? "file:./prisma/dev.db" });
+const config = getDatabaseConfig();
+const adapter = new PrismaLibSql(config);
 const db = new PrismaClient({ adapter });
 
 async function main() {
@@ -34,7 +36,8 @@ async function main() {
       },
     });
   }
-  console.log(`Добавлено рецептов: ${recipes.length}`);
+  const target = config.url.startsWith("file:") ? config.url : new URL(config.url).host;
+  console.log(`Добавлено рецептов: ${recipes.length} (база: ${target})`);
 }
 
 main()
