@@ -48,7 +48,7 @@ async function RecipesSection() {
     const days = daysLeft(p.expiresAt!, todayDate);
     expiringDays.set(p.normalizedName, Math.min(days, expiringDays.get(p.normalizedName) ?? days));
   }
-  const { cookNow, almost, all } = groupRecipes(matches, expiringDays);
+  const { cookNow, almost, rest } = groupRecipes(matches, expiringDays);
 
   return (
     <>
@@ -96,10 +96,11 @@ async function RecipesSection() {
       <RecipeSection
         id="all"
         title="Все рецепты"
-        hint="По доле имеющихся ингредиентов."
+        hint={`Остальные: не хватает больше ${ALMOST_MAX_MISSING} ингредиентов.`}
         tone="plain"
-        items={all}
-        empty=""
+        items={rest}
+        empty="Все рецепты уже показаны выше."
+        collapsed
         expiringDays={expiringDays}
       />
     </>
@@ -109,7 +110,7 @@ async function RecipesSection() {
 const TONE = {
   green: "border-emerald-200 bg-emerald-50/60",
   amber: "border-amber-200 bg-amber-50/60",
-  plain: "border-transparent px-0",
+  plain: "border-stone-200 bg-white",
 } as const;
 
 function RecipeSection({
@@ -120,6 +121,7 @@ function RecipeSection({
   items,
   empty,
   expiringDays,
+  collapsed = false,
 }: {
   id: string;
   title: string;
@@ -128,24 +130,48 @@ function RecipeSection({
   items: GroupedMatch<CardRecipe>[];
   empty: string;
   expiringDays: Map<string, number>;
+  /** Показать блок свёрнутым: список раскрывается по клику на заголовок. */
+  collapsed?: boolean;
 }) {
+  const heading = (
+    <>
+      <h2 className="text-lg font-semibold">
+        {title} <span className="font-normal text-stone-500">· {items.length}</span>
+      </h2>
+      <span className="text-sm text-stone-500">{hint}</span>
+    </>
+  );
+  const body =
+    items.length > 0 ? (
+      <div className="grid gap-4">
+        {items.map((match) => (
+          <RecipeCard key={match.recipe.id} match={match} expiringDays={expiringDays} />
+        ))}
+      </div>
+    ) : (
+      <p className="text-sm text-stone-600">{empty}</p>
+    );
+
+  if (collapsed) {
+    return (
+      <details id={id} className={`group rounded-xl border p-4 ${TONE[tone]}`}>
+        <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-3 [&::-webkit-details-marker]:hidden">
+          <span className="inline-block w-3 text-sm text-stone-500 transition-transform group-open:rotate-90" aria-hidden>
+            ▶
+          </span>
+          {heading}
+          <span className="text-sm text-emerald-700 group-open:hidden">Показать</span>
+          <span className="hidden text-sm text-emerald-700 group-open:inline">Скрыть</span>
+        </summary>
+        <div className="mt-3">{body}</div>
+      </details>
+    );
+  }
+
   return (
     <section id={id} className={`space-y-3 rounded-xl border p-4 ${TONE[tone]}`}>
-      <div className="flex flex-wrap items-baseline gap-x-3">
-        <h2 className="text-lg font-semibold">
-          {title} <span className="font-normal text-stone-500">· {items.length}</span>
-        </h2>
-        <span className="text-sm text-stone-500">{hint}</span>
-      </div>
-      {items.length > 0 ? (
-        <div className="grid gap-4">
-          {items.map((match) => (
-            <RecipeCard key={match.recipe.id} match={match} expiringDays={expiringDays} />
-          ))}
-        </div>
-      ) : (
-        <p className="text-sm text-stone-600">{empty}</p>
-      )}
+      <div className="flex flex-wrap items-baseline gap-x-3">{heading}</div>
+      {body}
     </section>
   );
 }

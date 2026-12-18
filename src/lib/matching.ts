@@ -64,7 +64,7 @@ export type GroupedMatch<R extends MatchRecipe> = RecipeMatch<R> & {
  *
  * - cookNow: есть все ингредиенты;
  * - almost: не хватает 1–2 ингредиентов;
- * - all: все рецепты в порядке matchRecipes (по доле имеющихся).
+ * - rest: остальные рецепты (не хватает больше двух) в порядке matchRecipes.
  *
  * Внутри cookNow и almost порядок такой: сначала по сроку самого срочного продукта
  * (меньше дней — выше, рецепты без скоропортящихся в конце), затем по числу скоро портящихся
@@ -96,6 +96,6 @@ export function groupRecipes<R extends MatchRecipe>(matches: RecipeMatch<R>[], e
   return {
     cookNow: byUrgency(all.filter((m) => m.missing.length === 0)),
     almost: byUrgency(all.filter((m) => m.missing.length >= 1 && m.missing.length <= ALMOST_MAX_MISSING)),
-    all,
+    rest: all.filter((m) => m.missing.length > ALMOST_MAX_MISSING),
   };
 }

@@ -74,11 +74,18 @@ describe("groupRecipes", () => {
     ]);
   });
 
-  it("базовые ингредиенты не считаются недостающими, «Все рецепты» содержит всё", () => {
-    const { cookNow, all } = groupRecipes(matchRecipes([soup], products("картофель", "морковь", "лук", "курица")), soon({}));
+  it("базовые ингредиенты не считаются недостающими", () => {
+    const { cookNow } = groupRecipes(matchRecipes([soup], products("картофель", "морковь", "лук", "курица")), soon({}));
     expect(cookNow.map((m) => m.recipe.title)).toEqual(["Суп"]);
-    expect(groupRecipes(matchRecipes(recipes, have), soon({})).all).toHaveLength(recipes.length);
-    expect(all[0].missing).toEqual([]);
+    expect(cookNow[0].missing).toEqual([]);
+  });
+
+  it("«Все рецепты» — только те, что не попали в верхние блоки, без повторов", () => {
+    const { cookNow, almost, rest } = groupRecipes(matchRecipes(recipes, have), soon({}));
+    expect(rest.map((m) => m.recipe.title)).toEqual(["Суп"]);
+    const ids = [...cookNow, ...almost, ...rest].map((m) => m.recipe.id);
+    expect(new Set(ids).size).toBe(recipes.length);
+    expect(ids).toHaveLength(recipes.length);
   });
 
   it("сначала рецепт с самым срочным продуктом, даже если скоропортящихся в нём меньше", () => {
