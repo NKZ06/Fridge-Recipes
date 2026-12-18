@@ -12,17 +12,17 @@ export type CardRecipe = {
 
 export function RecipeCard({
   match,
-  expiringNames,
+  expiringDays,
 }: {
   match: RecipeMatch<CardRecipe>;
-  /** Нормализованные названия скоро портящихся продуктов: они выделяются в карточке. */
-  expiringNames?: Set<string>;
+  /** Скоро портящиеся продукты (название → дней осталось): они выделяются в карточке. */
+  expiringDays?: Map<string, number>;
 }) {
   const { recipe, haveCount, requiredCount, share, missing } = match;
   const missingSet = new Set(missing.map((i) => i.normalizedName));
   const complete = missing.length === 0;
-  const expiringUsed = expiringNames
-    ? recipe.ingredients.filter((i) => !i.isBasic && expiringNames.has(i.normalizedName))
+  const expiringUsed = expiringDays
+    ? recipe.ingredients.filter((i) => !i.isBasic && expiringDays.has(i.normalizedName))
     : [];
 
   return (
@@ -59,7 +59,7 @@ export function RecipeCard({
           <span className="text-stone-500">Использует скоро портящееся:</span>
           {expiringUsed.map((i) => (
             <span key={i.id} className="rounded bg-amber-200 px-1.5 py-0.5 text-xs font-medium text-amber-900">
-              {i.name.toLowerCase()}
+              {i.name.toLowerCase()} · {daysShort(expiringDays!.get(i.normalizedName)!)}
             </span>
           ))}
         </p>
@@ -80,7 +80,7 @@ export function RecipeCard({
             return (
               <li
                 key={i.id}
-                className={isMissing ? "text-stone-400" : expiringNames?.has(i.normalizedName) ? "text-amber-800" : ""}
+                className={isMissing ? "text-stone-400" : expiringDays?.has(i.normalizedName) ? "text-amber-800" : ""}
               >
                 {isMissing ? "✗" : "✓"} {i.name}
                 {i.amount && <span className="text-stone-500"> — {i.amount}</span>}
@@ -96,4 +96,10 @@ export function RecipeCard({
       </details>
     </article>
   );
+}
+
+function daysShort(days: number): string {
+  if (days === 0) return "сегодня";
+  if (days === 1) return "1 день";
+  return `${days} дня`;
 }

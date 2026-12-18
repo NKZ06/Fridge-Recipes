@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { RecipeCard, type CardRecipe } from "@/components/recipe-card";
 import { db } from "@/lib/db";
-import { expiryStatus, SOON_DAYS, today, withoutExpired } from "@/lib/expiry";
+import { daysLeft, expiryStatus, SOON_DAYS, today, withoutExpired } from "@/lib/expiry";
 import { ALMOST_MAX_MISSING, groupRecipes, matchRecipes, type GroupedMatch } from "@/lib/matching";
 
 export const metadata = { title: "Что приготовить · Рецепты из холодильника" };
@@ -42,8 +42,13 @@ async function RecipesSection() {
   const matches = matchRecipes(recipes, usable);
 
   const expiring = usable.filter((p) => expiryStatus(p.expiresAt, todayDate) === "soon");
-  const expiringNames = new Set(expiring.map((p) => p.normalizedName));
-  const { cookNow, almost, all } = groupRecipes(matches, expiringNames);
+  // Название → сколько дней осталось (если продукт записан несколько раз, берём самый срочный).
+  const expiringDays = new Map<string, number>();
+  for (const p of expiring) {
+    const days = daysLeft(p.expiresAt!, todayDate);
+    expiringDays.set(p.normalizedName, Math.min(days, expiringDays.get(p.normalizedName) ?? days));
+  }
+  const { cookNow, almost, all } = groupRecipes(matches, expiringDays);
 
   return (
     <>
@@ -64,7 +69,7 @@ async function RecipesSection() {
           {expiring.length > 0 && (
             <p className="text-amber-900">
               В ближайшие {SOON_DAYS} дня испортятся:{" "}
-              {[...new Set(expiring.map((p) => p.name.toLowerCase()))].join(", ")}. Рецепты с ними стоят первыми.
+              {[...new Set(expiring.map((p) => p.name.toLowerCase()))].join(", ")}. Рецепты с самыми срочными из них стоят первыми.
             </p>
           )}
         </div>
@@ -77,7 +82,7 @@ async function RecipesSection() {
         tone="green"
         items={cookNow}
         empty="Пока нет рецептов, для которых есть всё. Загляните в «Почти готово»."
-        expiringNames={expiringNames}
+        expiringDays={expiringDays}
       />
       <RecipeSection
         id="almost"
@@ -86,7 +91,7 @@ async function RecipesSection() {
         tone="amber"
         items={almost}
         empty="Нет рецептов, где не хватает одного-двух ингредиентов."
-        expiringNames={expiringNames}
+        expiringDays={expiringDays}
       />
       <RecipeSection
         id="all"
@@ -95,7 +100,7 @@ async function RecipesSection() {
         tone="plain"
         items={all}
         empty=""
-        expiringNames={expiringNames}
+        expiringDays={expiringDays}
       />
     </>
   );
@@ -114,7 +119,7 @@ function RecipeSection({
   tone,
   items,
   empty,
-  expiringNames,
+  expiringDays,
 }: {
   id: string;
   title: string;
@@ -122,7 +127,7 @@ function RecipeSection({
   tone: keyof typeof TONE;
   items: GroupedMatch<CardRecipe>[];
   empty: string;
-  expiringNames: Set<string>;
+  expiringDays: Map<string, number>;
 }) {
   return (
     <section id={id} className={`space-y-3 rounded-xl border p-4 ${TONE[tone]}`}>
@@ -135,7 +140,7 @@ function RecipeSection({
       {items.length > 0 ? (
         <div className="grid gap-4">
           {items.map((match) => (
-            <RecipeCard key={match.recipe.id} match={match} expiringNames={expiringNames} />
+            <RecipeCard key={match.recipe.id} match={match} expiringDays={expiringDays} />
           ))}
         </div>
       ) : (

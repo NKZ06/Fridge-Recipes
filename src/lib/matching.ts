@@ -52,39 +52,50 @@ export const ALMOST_MAX_MISSING = 2;
 export type GroupedMatch<R extends MatchRecipe> = RecipeMatch<R> & {
   /** Сколько разных скоро портящихся продуктов использует рецепт. */
   expiringCount: number;
+  /** Сколько дней осталось у самого срочного продукта рецепта; null, если таких нет. */
+  urgentDays: number | null;
 };
 
 /**
- * Делит рецепты на блоки страницы «Что приготовить»:
- * - cookNow: есть все ингредиенты; сначала рецепты, где больше скоро портящихся продуктов;
- * - almost: не хватает 1–2 ингредиентов; сначала больше скоро портящихся, затем меньше недостающих;
+ * Делит рецепты на блоки страницы «Что приготовить».
+ *
+ * `expiringDays` — скоро портящиеся продукты: нормализованное название → сколько дней осталось
+ * (0 — сегодня последний день).
+ *
+ * - cookNow: есть все ингредиенты;
+ * - almost: не хватает 1–2 ингредиентов;
  * - all: все рецепты в порядке matchRecipes (по доле имеющихся).
- * При равенстве сохраняется порядок matchRecipes.
+ *
+ * Внутри cookNow и almost порядок такой: сначала по сроку самого срочного продукта
+ * (меньше дней — выше, рецепты без скоропортящихся в конце), затем по числу скоро портящихся
+ * продуктов (больше — выше), затем по доле имеющихся ингредиентов. Дальше — порядок matchRecipes.
  */
-export function groupRecipes<R extends MatchRecipe>(matches: RecipeMatch<R>[], expiringNames: Set<string>) {
-  const all: GroupedMatch<R>[] = matches.map((match) => ({
-    ...match,
-    expiringCount: new Set(
+export function groupRecipes<R extends MatchRecipe>(matches: RecipeMatch<R>[], expiringDays: Map<string, number>) {
+  const all: GroupedMatch<R>[] = matches.map((match) => {
+    const used = new Set(
       match.recipe.ingredients
-        .filter((i) => !i.isBasic && expiringNames.has(i.normalizedName))
+        .filter((i) => !i.isBasic && expiringDays.has(i.normalizedName))
         .map((i) => i.normalizedName),
-    ).size,
-  }));
+    );
+    const days = [...used].map((name) => expiringDays.get(name)!);
+    return { ...match, expiringCount: used.size, urgentDays: days.length > 0 ? Math.min(...days) : null };
+  });
 
-  const byExpiring = (list: GroupedMatch<R>[]) =>
+  const byUrgency = (list: GroupedMatch<R>[]) =>
     list
       .map((m, index) => ({ m, index }))
       .sort(
         (a, b) =>
+          (a.m.urgentDays ?? Infinity) - (b.m.urgentDays ?? Infinity) ||
           b.m.expiringCount - a.m.expiringCount ||
-          a.m.missing.length - b.m.missing.length ||
+          b.m.share - a.m.share ||
           a.index - b.index,
       )
       .map(({ m }) => m);
 
   return {
-    cookNow: byExpiring(all.filter((m) => m.missing.length === 0)),
-    almost: byExpiring(all.filter((m) => m.missing.length >= 1 && m.missing.length <= ALMOST_MAX_MISSING)),
+    cookNow: byUrgency(all.filter((m) => m.missing.length === 0)),
+    almost: byUrgency(all.filter((m) => m.missing.length >= 1 && m.missing.length <= ALMOST_MAX_MISSING)),
     all,
   };
 }
