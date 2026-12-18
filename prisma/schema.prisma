@@ -1,0 +1,53 @@
+// Модель данных «Рецептов из холодильника».
+// Документация: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+// Продукт, который есть дома.
+model Product {
+  id             Int       @id @default(autoincrement())
+  name           String
+  // Название для сравнения с ингредиентами: нижний регистр, «ё» → «е», без лишних пробелов.
+  normalizedName String
+  quantity       Float     @default(1)
+  unit           String    @default("шт")
+  // Срок годности (дата без времени, хранится как полночь UTC). Может быть не указан.
+  expiresAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@index([normalizedName])
+  @@index([expiresAt])
+}
+
+model Recipe {
+  id          Int          @id @default(autoincrement())
+  title       String       @unique
+  description String
+  // Шаги приготовления, по одному на строку.
+  steps       String
+  timeMinutes Int
+  servings    Int
+  ingredients Ingredient[]
+}
+
+model Ingredient {
+  id             Int     @id @default(autoincrement())
+  recipeId       Int
+  recipe         Recipe  @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  name           String
+  normalizedName String
+  // Количество и единица в рецепте, только для справки.
+  amount         String?
+  // Базовые продукты (соль, перец, масло, вода) не считаются недостающими.
+  isBasic        Boolean @default(false)
+
+  @@index([normalizedName])
+  @@index([recipeId])
+}
