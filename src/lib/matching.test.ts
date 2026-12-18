@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchRecipes, recommendForExpiring, type MatchIngredient } from "./matching";
+import { matchRecipes, groupRecipes, type MatchIngredient } from "./matching";
 import { normalizeName } from "./normalize";
 
 const ing = (name: string, isBasic = false): MatchIngredient => ({
@@ -44,14 +44,39 @@ describe("matchRecipes", () => {
   });
 });
 
-describe("recommendForExpiring", () => {
-  it("оставляет рецепты со скоро портящимися продуктами, сначала где их больше", () => {
-    const matches = matchRecipes([pasta, omelet, salad], products("яйца", "молоко", "помидоры", "сыр"));
-    const expiring = new Set(["помидоры", "сыр"]);
-    const result = recommendForExpiring(matches, expiring);
-    expect(result.map((r) => [r.match.recipe.title, r.expiringCount])).toEqual([
-      ["Паста", 2],
+describe("groupRecipes", () => {
+  const soup = {
+    id: 4,
+    title: "Суп",
+    ingredients: [ing("Картофель"), ing("Морковь"), ing("Лук"), ing("Курица"), ing("Вода", true)],
+  };
+  const pancakes = { id: 5, title: "Блины", ingredients: [ing("Молоко"), ing("Яйца"), ing("Мука")] };
+  const recipes = [omelet, pasta, salad, soup, pancakes];
+  // Есть: яйца, молоко, макароны, сыр, помидоры, огурцы, картофель.
+  const have = products("яйца", "молоко", "макароны", "сыр", "помидоры", "огурцы", "картофель");
+
+  it("«Готовим сейчас»: только полные рецепты, сначала со скоропортящимися", () => {
+    const { cookNow } = groupRecipes(matchRecipes(recipes, have), new Set(["помидоры"]));
+    // Омлет и салат полные; салат использует помидоры, поэтому выше, хотя омлет раньше по алфавиту.
+    expect(cookNow.map((m) => [m.recipe.title, m.expiringCount])).toEqual([
       ["Салат", 1],
+      ["Омлет", 0],
     ]);
+  });
+
+  it("«Почти готово»: не хватает 1–2, сначала со скоропортящимися, затем меньше недостающих", () => {
+    const { almost } = groupRecipes(matchRecipes(recipes, have), new Set(["молоко"]));
+    // Паста: нет чеснока (1). Блины: нет муки (1), но используют молоко. Суп: нет 3 — не попадает.
+    expect(almost.map((m) => [m.recipe.title, m.missing.map((i) => i.name)])).toEqual([
+      ["Блины", ["Мука"]],
+      ["Паста", ["Чеснок"]],
+    ]);
+  });
+
+  it("базовые ингредиенты не считаются недостающими, «Все рецепты» содержит всё", () => {
+    const { cookNow, all } = groupRecipes(matchRecipes([soup], products("картофель", "морковь", "лук", "курица")), new Set());
+    expect(cookNow.map((m) => m.recipe.title)).toEqual(["Суп"]);
+    expect(groupRecipes(matchRecipes(recipes, have), new Set()).all).toHaveLength(recipes.length);
+    expect(all[0].missing).toEqual([]);
   });
 });

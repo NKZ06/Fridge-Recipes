@@ -1,10 +1,10 @@
 import Link from "next/link";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import { RecipeCard } from "@/components/recipe-card";
+import { RecipeCard, type CardRecipe } from "@/components/recipe-card";
 import { db } from "@/lib/db";
 import { expiryStatus, SOON_DAYS, today, withoutExpired } from "@/lib/expiry";
-import { matchRecipes, recommendForExpiring } from "@/lib/matching";
+import { ALMOST_MAX_MISSING, groupRecipes, matchRecipes, type GroupedMatch } from "@/lib/matching";
 
 export const metadata = { title: "Что приготовить · Рецепты из холодильника" };
 
@@ -40,11 +40,10 @@ async function RecipesSection() {
   const usable = withoutExpired(products, todayDate);
   const expiredCount = products.length - usable.length;
   const matches = matchRecipes(recipes, usable);
-  const readyCount = matches.filter((m) => m.missing.length === 0).length;
 
-  const expiring = products.filter((p) => expiryStatus(p.expiresAt, todayDate) === "soon");
+  const expiring = usable.filter((p) => expiryStatus(p.expiresAt, todayDate) === "soon");
   const expiringNames = new Set(expiring.map((p) => p.normalizedName));
-  const useFirst = recommendForExpiring(matches, expiringNames).slice(0, USE_FIRST_LIMIT);
+  const { cookNow, almost, all } = groupRecipes(matches, expiringNames);
 
   return (
     <>
@@ -57,38 +56,91 @@ async function RecipesSection() {
           , и рецепты отсортируются по тому, что можно приготовить.
         </p>
       ) : (
-        <p className="text-stone-600">
-          Можно приготовить прямо сейчас: <strong>{readyCount}</strong> из {matches.length}. Соль, перец,
-          растительное масло и вода считаются имеющимися.
-          {expiredCount > 0 && ` Просроченные продукты (${expiredCount}) не учитываются.`}
-        </p>
-      )}
-      {expiring.length > 0 && (
-        <section id="use-first" className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4">
-          <h2 className="text-lg font-semibold text-amber-900">Используйте в первую очередь</h2>
-          <p className="text-sm text-amber-900">
-            В ближайшие {SOON_DAYS} дня испортятся: {[...new Set(expiring.map((p) => p.name.toLowerCase()))].join(", ")}.
+        <div className="space-y-1 text-sm text-stone-600">
+          <p>
+            Соль, перец, растительное масло и вода считаются имеющимися.
+            {expiredCount > 0 && ` Просроченные продукты (${expiredCount}) не учитываются.`}
           </p>
-          {useFirst.length > 0 ? (
-            <div className="grid gap-4">
-              {useFirst.map(({ match }) => (
-                <RecipeCard key={match.recipe.id} match={match} expiringNames={expiringNames} />
-              ))}
-            </div>
-          ) : (
-            <p className="text-sm text-stone-600">Среди рецептов нет блюд с этими продуктами.</p>
+          {expiring.length > 0 && (
+            <p className="text-amber-900">
+              В ближайшие {SOON_DAYS} дня испортятся:{" "}
+              {[...new Set(expiring.map((p) => p.name.toLowerCase()))].join(", ")}. Рецепты с ними стоят первыми.
+            </p>
           )}
-        </section>
+        </div>
       )}
-      {expiring.length > 0 && <h2 className="text-lg font-semibold">Все рецепты</h2>}
-      <div className="grid gap-4">
-        {matches.map((match) => (
-          <RecipeCard key={match.recipe.id} match={match} expiringNames={expiringNames} />
-        ))}
-      </div>
+
+      <RecipeSection
+        id="cook-now"
+        title="Готовим сейчас"
+        hint="Все ингредиенты есть."
+        tone="green"
+        items={cookNow}
+        empty="Пока нет рецептов, для которых есть всё. Загляните в «Почти готово»."
+        expiringNames={expiringNames}
+      />
+      <RecipeSection
+        id="almost"
+        title="Почти готово"
+        hint={`Не хватает 1–${ALMOST_MAX_MISSING} ингредиентов.`}
+        tone="amber"
+        items={almost}
+        empty="Нет рецептов, где не хватает одного-двух ингредиентов."
+        expiringNames={expiringNames}
+      />
+      <RecipeSection
+        id="all"
+        title="Все рецепты"
+        hint="По доле имеющихся ингредиентов."
+        tone="plain"
+        items={all}
+        empty=""
+        expiringNames={expiringNames}
+      />
     </>
   );
 }
 
-/** Сколько рецептов показывать в блоке «Используйте в первую очередь». */
-const USE_FIRST_LIMIT = 5;
+const TONE = {
+  green: "border-emerald-200 bg-emerald-50/60",
+  amber: "border-amber-200 bg-amber-50/60",
+  plain: "border-transparent px-0",
+} as const;
+
+function RecipeSection({
+  id,
+  title,
+  hint,
+  tone,
+  items,
+  empty,
+  expiringNames,
+}: {
+  id: string;
+  title: string;
+  hint: string;
+  tone: keyof typeof TONE;
+  items: GroupedMatch<CardRecipe>[];
+  empty: string;
+  expiringNames: Set<string>;
+}) {
+  return (
+    <section id={id} className={`space-y-3 rounded-xl border p-4 ${TONE[tone]}`}>
+      <div className="flex flex-wrap items-baseline gap-x-3">
+        <h2 className="text-lg font-semibold">
+          {title} <span className="font-normal text-stone-500">· {items.length}</span>
+        </h2>
+        <span className="text-sm text-stone-500">{hint}</span>
+      </div>
+      {items.length > 0 ? (
+        <div className="grid gap-4">
+          {items.map((match) => (
+            <RecipeCard key={match.recipe.id} match={match} expiringNames={expiringNames} />
+          ))}
+        </div>
+      ) : (
+        <p className="text-sm text-stone-600">{empty}</p>
+      )}
+    </section>
+  );
+}

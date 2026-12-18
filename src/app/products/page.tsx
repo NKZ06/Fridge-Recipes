@@ -48,7 +48,7 @@ async function ProductsSection() {
           {soonCount > 0 && (
             <p>
               Скоро испортятся (в ближайшие {SOON_DAYS} дня): <strong>{soonCount}</strong>.{" "}
-              <Link href="/recipes#use-first" className="underline">
+              <Link href="/recipes#cook-now" className="underline">
                 Что из них приготовить
               </Link>
             </p>

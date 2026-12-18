@@ -46,23 +46,45 @@ export function matchRecipes<R extends MatchRecipe>(recipes: R[], products: Matc
     );
 }
 
+/** Сколько недостающих ингредиентов допускается в блоке «Почти готово». */
+export const ALMOST_MAX_MISSING = 2;
+
+export type GroupedMatch<R extends MatchRecipe> = RecipeMatch<R> & {
+  /** Сколько разных скоро портящихся продуктов использует рецепт. */
+  expiringCount: number;
+};
+
 /**
- * Рецепты, в которых используется хотя бы один скоро портящийся продукт.
- * Сортировка: сначала больше таких продуктов, затем по доле имеющихся (порядок matches).
+ * Делит рецепты на блоки страницы «Что приготовить»:
+ * - cookNow: есть все ингредиенты; сначала рецепты, где больше скоро портящихся продуктов;
+ * - almost: не хватает 1–2 ингредиентов; сначала больше скоро портящихся, затем меньше недостающих;
+ * - all: все рецепты в порядке matchRecipes (по доле имеющихся).
+ * При равенстве сохраняется порядок matchRecipes.
  */
-export function recommendForExpiring<R extends MatchRecipe>(
-  matches: RecipeMatch<R>[],
-  expiringNames: Set<string>,
-): { match: RecipeMatch<R>; expiringCount: number }[] {
-  return matches
-    .map((match, index) => ({
-      match,
-      index,
-      expiringCount: new Set(
-        match.recipe.ingredients.filter((i) => !i.isBasic && expiringNames.has(i.normalizedName)).map((i) => i.normalizedName),
-      ).size,
-    }))
-    .filter((r) => r.expiringCount > 0)
-    .sort((a, b) => b.expiringCount - a.expiringCount || a.index - b.index)
-    .map(({ match, expiringCount }) => ({ match, expiringCount }));
+export function groupRecipes<R extends MatchRecipe>(matches: RecipeMatch<R>[], expiringNames: Set<string>) {
+  const all: GroupedMatch<R>[] = matches.map((match) => ({
+    ...match,
+    expiringCount: new Set(
+      match.recipe.ingredients
+        .filter((i) => !i.isBasic && expiringNames.has(i.normalizedName))
+        .map((i) => i.normalizedName),
+    ).size,
+  }));
+
+  const byExpiring = (list: GroupedMatch<R>[]) =>
+    list
+      .map((m, index) => ({ m, index }))
+      .sort(
+        (a, b) =>
+          b.m.expiringCount - a.m.expiringCount ||
+          a.m.missing.length - b.m.missing.length ||
+          a.index - b.index,
+      )
+      .map(({ m }) => m);
+
+  return {
+    cookNow: byExpiring(all.filter((m) => m.missing.length === 0)),
+    almost: byExpiring(all.filter((m) => m.missing.length >= 1 && m.missing.length <= ALMOST_MAX_MISSING)),
+    all,
+  };
 }
