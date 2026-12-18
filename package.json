@@ -4,14 +4,15 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "prisma generate && next build",
     "start": "next start",
     "lint": "eslint",
+    "test": "vitest run",
     "postinstall": "prisma generate",
-    "db:migrate": "prisma migrate dev",
     "setup": "prisma migrate deploy && prisma db seed",
-    "db:seed": "prisma db seed",
-    "test": "vitest run"
+    "db:migrate": "prisma migrate dev",
+    "db:deploy": "tsx scripts/migrate-turso.ts",
+    "db:seed": "prisma db seed"
   },
   "dependencies": {
     "@libsql/client": "^0.17.4",
