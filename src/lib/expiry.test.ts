@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { daysLeft, expiryLabel, expiryStatus, today } from "./expiry";
+import { daysLeft, expiryLabel, expiryStatus, today, withoutExpired } from "./expiry";
+import { matchRecipes } from "./matching";
 
 const d = (iso: string) => new Date(`${iso}T00:00:00Z`);
 
@@ -43,5 +44,33 @@ describe("expiryLabel", () => {
     expect(expiryLabel(d("2026-12-19"), t)).toBe("остался 1 день");
     expect(expiryLabel(d("2026-12-21"), t)).toBe("осталось 3 дня");
     expect(expiryLabel(d("2026-12-23"), t)).toBe("осталось 5 дней");
+  });
+});
+
+describe("withoutExpired", () => {
+  const t = d("2026-12-18");
+  const products = [
+    { normalizedName: "яйца", expiresAt: d("2026-12-25") },
+    { normalizedName: "молоко", expiresAt: d("2026-12-17") },
+    { normalizedName: "сметана", expiresAt: d("2026-12-18") },
+    { normalizedName: "соль", expiresAt: null },
+  ];
+
+  it("убирает продукты со сроком раньше сегодняшнего дня", () => {
+    expect(withoutExpired(products, t).map((p) => p.normalizedName)).toEqual(["яйца", "сметана", "соль"]);
+  });
+
+  it("просроченный продукт попадает в недостающие при подборе рецептов", () => {
+    const omelet = {
+      id: 1,
+      title: "Омлет",
+      ingredients: [
+        { name: "Яйца", normalizedName: "яйца", amount: null, isBasic: false },
+        { name: "Молоко", normalizedName: "молоко", amount: null, isBasic: false },
+      ],
+    };
+    const [match] = matchRecipes([omelet], withoutExpired(products, t));
+    expect(match.missing.map((i) => i.name)).toEqual(["Молоко"]);
+    expect(match.share).toBe(0.5);
   });
 });

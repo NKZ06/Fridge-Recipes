@@ -3,7 +3,7 @@ import { connection } from "next/server";
 import { Suspense } from "react";
 import { RecipeCard } from "@/components/recipe-card";
 import { db } from "@/lib/db";
-import { expiryStatus, SOON_DAYS, today } from "@/lib/expiry";
+import { expiryStatus, SOON_DAYS, today, withoutExpired } from "@/lib/expiry";
 import { matchRecipes, recommendForExpiring } from "@/lib/matching";
 
 export const metadata = { title: "Что приготовить · Рецепты из холодильника" };
@@ -35,10 +35,13 @@ async function RecipesSection() {
     );
   }
 
-  const matches = matchRecipes(recipes, products);
+  const todayDate = today();
+  // Просроченные продукты в подборе не участвуют.
+  const usable = withoutExpired(products, todayDate);
+  const expiredCount = products.length - usable.length;
+  const matches = matchRecipes(recipes, usable);
   const readyCount = matches.filter((m) => m.missing.length === 0).length;
 
-  const todayDate = today();
   const expiring = products.filter((p) => expiryStatus(p.expiresAt, todayDate) === "soon");
   const expiringNames = new Set(expiring.map((p) => p.normalizedName));
   const useFirst = recommendForExpiring(matches, expiringNames).slice(0, USE_FIRST_LIMIT);
@@ -57,6 +60,7 @@ async function RecipesSection() {
         <p className="text-stone-600">
           Можно приготовить прямо сейчас: <strong>{readyCount}</strong> из {matches.length}. Соль, перец,
           растительное масло и вода считаются имеющимися.
+          {expiredCount > 0 && ` Просроченные продукты (${expiredCount}) не учитываются.`}
         </p>
       )}
       {expiring.length > 0 && (

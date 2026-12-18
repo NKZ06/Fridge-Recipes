@@ -42,3 +42,11 @@ export function expiryLabel(expiresAt: Date, todayDate: Date): string {
   if (days === 1) return "остался 1 день";
   return `осталось ${days} ${pluralDays(days)}`;
 }
+
+/**
+ * Продукты, которые можно использовать при подборе рецептов: без срока или со сроком
+ * не раньше сегодняшнего дня. Просроченные (срок вчера и раньше) отбрасываются.
+ */
+export function withoutExpired<T extends { expiresAt: Date | null }>(products: T[], todayDate: Date): T[] {
+  return products.filter((p) => expiryStatus(p.expiresAt, todayDate) !== "expired");
+}
