@@ -29,7 +29,8 @@ npm run dev        # http://localhost:3000
 | --- | --- |
 | `npm run dev` | сервер разработки |
 | `npm run build` / `npm start` | сборка и запуск в продакшен-режиме |
-| `npm run db:seed` | перезагрузить рецепты из `prisma/recipes.ts` (продукты не трогаются) |
+| `npm run db:deploy` | применить миграции к базе из `TURSO_DATABASE_URL` (Turso) |
+| `npm run db:seed` | перезагрузить рецепты из `prisma/recipes.ts` в базу из `TURSO_DATABASE_URL` или в локальный файл (продукты не трогаются) |
 | `npm run db:migrate` | создать миграцию после изменения `prisma/schema.prisma` |
 | `npm test` | unit-тесты (Vitest) |
 | `npm run lint` | ESLint |
@@ -56,3 +57,68 @@ npm run dev        # http://localhost:3000
 портящихся продуктов, затем по доле имеющихся ингредиентов. «Сегодня» считается
 по часовому поясу компьютера, на котором запущено приложение. Просроченные продукты
 в подборе рецептов не участвуют.
+
+## Деплой на Vercel с базой Turso
+
+На Vercel нет постоянного диска, поэтому в продакшене база живёт в [Turso](https://turso.tech)
+(облачный libSQL, совместимый с SQLite). Код тот же, меняются только переменные окружения.
+
+Помните: у приложения нет аккаунтов, поэтому все, у кого есть ссылка, видят и меняют
+одни и те же продукты.
+
+### 1. Создайте базу в Turso
+
+Установите CLI и войдите (бесплатного тарифа хватает):
+
+```bash
+brew install tursodatabase/tap/turso                 # macOS
+curl -sSfL https://get.tur.so/install.sh | bash       # Linux или WSL
+turso auth signup                                     # или turso auth login
+```
+
+Создайте базу и получите адрес и токен:
+
+```bash
+turso db create fridge-recipes
+turso db show fridge-recipes --url                     # libsql://fridge-recipes-<аккаунт>.turso.io
+turso db tokens create fridge-recipes                  # длинная строка — это токен
+```
+
+### 2. Примените миграции и загрузите рецепты
+
+Скопируйте `.env.example` в `.env` и вставьте адрес и токен:
+
+```bash
+cp .env.example .env
+# TURSO_DATABASE_URL=libsql://fridge-recipes-<аккаунт>.turso.io
+# TURSO_AUTH_TOKEN=<токен>
+```
+
+Затем:
+
+```bash
+npm run db:deploy    # создаёт таблицы в Turso
+npm run db:seed      # загружает 30 рецептов
+```
+
+Файл `.env` в git не попадает. Пока он заполнен, `npm run dev` тоже работает с Turso.
+Чтобы вернуться к локальному файлу, очистите обе переменные.
+
+### 3. Задеплойте на Vercel
+
+1. Запушьте репозиторий на GitHub.
+2. На [vercel.com/new](https://vercel.com/new) импортируйте репозиторий. Framework Preset
+   определится сам (Next.js), команды сборки менять не нужно: `npm run build` сам
+   генерирует Prisma Client.
+3. В разделе **Environment Variables** добавьте `TURSO_DATABASE_URL` и `TURSO_AUTH_TOKEN`
+   с теми же значениями (для Production и Preview).
+4. Нажмите **Deploy**. Если переменные не заданы, сборка остановится с понятной ошибкой.
+
+Каждый следующий пуш в основную ветку Vercel задеплоит сам.
+
+### Когда меняется схема базы
+
+1. Поменяйте `prisma/schema.prisma` и создайте миграцию локально: `npm run db:migrate`.
+2. Закоммитьте папку `prisma/migrations`.
+3. Примените миграцию к Turso: `npm run db:deploy` (с заполненным `.env`), затем
+   запушьте код. Команда применяет только новые миграции, её можно запускать повторно.
